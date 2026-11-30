@@ -8,6 +8,11 @@ updates:
       prefix: "chore(deps)"
     groups:
       python-dependencies:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      python-security-updates:
+        applies-to: security-updates
         patterns:
           - "*"
 
@@ -19,6 +24,11 @@ updates:
       prefix: "chore(ci)"
     groups:
       github-actions:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      github-actions-security:
+        applies-to: security-updates
         patterns:
           - "*"
 
@@ -28,6 +38,15 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "chore(docker)"
+    groups:
+      docker:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      docker-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: "docker-compose"
     directory: "/"
@@ -35,3 +54,12 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "chore(docker)"
+    groups:
+      docker-compose:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      docker-compose-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
