@@ -215,7 +215,7 @@ make install-dev
 make check
 ```
 
-`make check` runs flake8, `black --check`, bandit, and pytest, the same Python checks as CI. Tests replace all network calls. CI also renders the Helm chart and runs the offline [Bruno](https://www.usebruno.com/) requests in `bruno/`.
+`make check` runs flake8, `black --check`, bandit, and pytest, the same Python checks as CI. Tests replace all network calls. CI also builds the Docker image, renders the Helm chart, and runs the offline [Bruno](https://www.usebruno.com/) requests in `bruno/`.
 
 <details>
 <summary>All make targets</summary>

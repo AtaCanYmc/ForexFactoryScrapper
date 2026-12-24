@@ -106,7 +106,7 @@ Also `scripts/init_wizard.py` `SETTINGS` for new env vars, and the env list pass
 ## CI and releases
 
 CI (`.github/workflows/ci.yml`): on py3.10-3.12, `bandit -r src/`, `black --check .`, `flake8`,
-`pytest -q`; `helm lint` + `helm template` for `deploy/helm/forexfactory-scrapper`; offline Bruno
+`pytest -q`; `helm lint` + `helm template` for `deploy/helm/forexfactory-scrapper`; Docker image build + container health check; offline Bruno
 contract job on py3.12 starting `python main.py`. `well-document-gate.yml`: required files
 (README/LICENSE/CONTRIBUTING/SECURITY/ROADMAP), no em-dash and no buzzwords in README, all
 relative Markdown links must resolve (scans every `*.md`, including this file). `docs.yml` deploys
