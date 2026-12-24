@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>ForexFactoryScrapper: economic calendar REST API</title>
+  <meta name="description" content="Self-hosted REST API for economic calendar events from ForexFactory, CryptoCraft, EnergyExch, and MetalsMine. One day or a date range, returned as JSON.">
+  <link rel="canonical" href="https://atacanymc.com.tr/ForexFactoryScrapper/">
+  <link rel="alternate" type="text/markdown" href="llms.txt" title="Documentation for language models">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a7357'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-weight='700' font-size='14'%3EFF%3C/text%3E%3C/svg%3E">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ForexFactoryScrapper">
+  <meta property="og:title" content="ForexFactoryScrapper: economic calendar REST API">
+  <meta property="og:description" content="Self-hosted REST API for economic calendar events from ForexFactory, CryptoCraft, EnergyExch, and MetalsMine. One day or a date range, returned as JSON.">
+  <meta property="og:url" content="https://atacanymc.com.tr/ForexFactoryScrapper/">
+  <meta property="og:image" content="https://atacanymc.com.tr/ForexFactoryScrapper/assets/banner.jpg">
+  <meta property="og:image:width" content="1376">
+  <meta property="og:image:height" content="768">
+  <meta property="og:image:alt" content="ForexFactoryScrapper banner">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "ForexFactoryScrapper",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Linux, macOS, Docker",
+      "url": "https://atacanymc.com.tr/ForexFactoryScrapper/",
+      "license": "https://opensource.org/licenses/MIT",
+      "image": "https://atacanymc.com.tr/ForexFactoryScrapper/assets/banner.jpg",
+      "description": "A self-hosted REST API for economic calendar events from ForexFactory, CryptoCraft, EnergyExch, and MetalsMine.",
+      "author": {
+        "@type": "Person",
+        "name": "Ata Can Yaymacı",
+        "url": "https://github.com/AtaCanYmc"
+      },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Does the service store calendar data?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. There is no database. Each request fetches live data unless CACHE_TTL_SECONDS is above 0."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does the same event appear more than once in a bundle?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Portals share events. The US CPI release is listed by all four, with the same ID. Remove duplicates by ID if you combine sources. Impact can differ between them."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Which timezone is Time in?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The field has no timezone. It is the time the portal displays to your server. Compare a known release against its official time before you schedule anything from it."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What happens when a portal refuses the request?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "A daily endpoint returns 500 with an error message. A bundle still returns 200 and shows a count of 0 for that source in source_breakdown."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is this affiliated with ForexFactory?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. This is an independent project. Review the terms of each portal before you run it, and keep request volume low."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..700&family=Spline+Sans+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <p id="status" class="toast" role="status"></p>
+
+  <div class="masthead">
+    <header class="wrap topbar">
+      <a class="brand" href="#main">ForexFactoryScrapper</a>
+      <button id="menu-button" class="menu-button" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+      <nav id="menu" class="menu" aria-label="Main">
+        <a href="#quickstart">Quick start</a>
+        <a href="#playground">Request builder</a>
+        <a href="#endpoints">Endpoints</a>
+        <a href="#config">Configuration</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/AtaCanYmc/ForexFactoryScrapper">GitHub</a>
+      </nav>
+    </header>
+
+    <div id="main" class="wrap intro" tabindex="-1">
+      <h1>The economic calendar, as&nbsp;JSON</h1>
+      <div class="intro-text">
+        <p>A REST API you run yourself. It reads ForexFactory, CryptoCraft, EnergyExch, and MetalsMine, and returns every event with its forecast, actual, and previous values.</p>
+        <p class="actions">
+          <a class="button button-primary" href="#quickstart">Run it locally</a>
+          <a class="button button-quiet" href="https://youtu.be/_nROisUlAeQ">Watch the 84-second video</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <section class="wrap sheet" aria-labelledby="sheet-title">
+      <div class="sheet-head">
+        <h2 id="sheet-title">10 December 2026</h2>
+        <div class="segments" role="group" aria-label="Calendar source">
+          <button type="button" data-source="forex" aria-pressed="true">ForexFactory</button>
+          <button type="button" data-source="crypto" aria-pressed="false">CryptoCraft</button>
+          <button type="button" data-source="energy" aria-pressed="false">EnergyExch</button>
+          <button type="button" data-source="metals" aria-pressed="false">MetalsMine</button>
+        </div>
+      </div>
+      <div class="sheet-body">
+        <div class="calendar">
+          <table>
+            <caption id="calendar-caption">Selected events. Choose one to see its record.</caption>
+            <thead><tr><th scope="col">Time</th><th scope="col">Impact</th><th scope="col">Event</th><th scope="col">Actual</th><th scope="col">Forecast</th><th scope="col">Previous</th></tr></thead>
+            <tbody id="calendar-rows"></tbody>
+          </table>
+          <noscript><p class="note">Turn on JavaScript to browse the sample events.</p></noscript>
+        </div>
+        <div class="record" aria-live="polite">
+          <p id="record-request" class="record-request"></p>
+          <p id="record-path" class="record-path"></p>
+          <pre id="record-json" tabindex="0" aria-label="Selected record as JSON"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart" class="wrap block" aria-labelledby="quickstart-title">
+      <div class="block-intro">
+        <h2 id="quickstart-title">Quick start</h2>
+        <p>The defaults work without a configuration file. When the server is up, open <code>/swagger</code> for an interactive console.</p>
+      </div>
+      <div>
+        <div class="tabs" role="tablist" aria-label="Installation method">
+          <button type="button" role="tab" id="tab-docker" aria-controls="panel-docker" aria-selected="true">Docker</button>
+          <button type="button" role="tab" id="tab-python" aria-controls="panel-python" aria-selected="false" tabindex="-1">Python 3.10 to 3.12</button>
+        </div>
+        <div id="panel-docker" class="code" role="tabpanel" aria-labelledby="tab-docker">
+          <button type="button" class="copy" data-copy-from="code-docker">Copy</button>
+          <pre id="code-docker" tabindex="0">git clone https://github.com/AtaCanYmc/ForexFactoryScrapper.git
+cd ForexFactoryScrapper
+docker build -t forexfactory-scrapper .
+docker run -d -p 5000:5000 --name forexfactory-scrapper forexfactory-scrapper
+curl -f http://localhost:5000/api/health</pre>
+        </div>
+        <div id="panel-python" class="code" role="tabpanel" aria-labelledby="tab-python" hidden>
+          <button type="button" class="copy" data-copy-from="code-python">Copy</button>
+          <pre id="code-python" tabindex="0">git clone https://github.com/AtaCanYmc/ForexFactoryScrapper.git
+cd ForexFactoryScrapper
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python main.py</pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="playground" class="wrap block block-full" aria-labelledby="playground-title">
+      <div class="block-intro">
+        <h2 id="playground-title">Request builder</h2>
+        <p>Set the parameters and copy the request. Values are checked with the same rules as the server, so you see the error the API would return. Nothing is sent from this page.</p>
+      </div>
+      <form id="builder" class="builder" novalidate>
+        <div class="fields">
+          <label class="wide">Endpoint
+            <select name="endpoint">
+              <option value="/api/bundle">Bundle, a date range from several sources</option>
+              <option value="/api/forex/daily">ForexFactory, one day</option>
+              <option value="/api/cryptocraft/daily">CryptoCraft, one day</option>
+              <option value="/api/energyexch/daily">EnergyExch, one day</option>
+              <option value="/api/metalsmine/daily">MetalsMine, one day</option>
+              <option value="/api/forex/sitemaps">ForexFactory sitemap URLs</option>
+            </select>
+          </label>
+          <label data-for="daily">Date <input type="date" name="date" value="2026-12-10"></label>
+          <label data-for="range">Start date <input type="date" name="start_date" value="2026-12-10"></label>
+          <label data-for="range">End date <input type="date" name="end_date" value="2026-12-11"></label>
+          <fieldset class="wide" data-for="bundle">
+            <legend>Sources</legend>
+            <label><input type="checkbox" name="sources" value="forex" checked> forex</label>
+            <label><input type="checkbox" name="sources" value="crypto" checked> crypto</label>
+            <label><input type="checkbox" name="sources" value="metal"> metal</label>
+            <label><input type="checkbox" name="sources" value="energy"> energy</label>
+          </fieldset>
+          <label class="wide" data-for="sitemaps">Child sitemaps to read <input type="number" name="max_pages" min="1" max="100" value="10"></label>
+          <label>Limit <input type="number" name="limit" min="0" max="500" value="25"></label>
+          <label>Offset <input type="number" name="offset" min="0" max="100000" value="0"></label>
+          <label class="wide check"><input type="checkbox" name="auth"> Add an API key header</label>
+        </div>
+        <div class="output">
+          <div class="tabs" role="tablist" aria-label="Request language">
+            <button type="button" role="tab" id="tab-curl" data-lang="curl" aria-controls="request-panel" aria-selected="true">curl</button>
+            <button type="button" role="tab" id="tab-py" data-lang="python" aria-controls="request-panel" aria-selected="false" tabindex="-1">Python</button>
+            <button type="button" role="tab" id="tab-js" data-lang="javascript" aria-controls="request-panel" aria-selected="false" tabindex="-1">JavaScript</button>
+          </div>
+          <div id="request-panel" class="code" role="tabpanel" aria-labelledby="tab-curl">
+            <button type="button" class="copy" data-copy-from="request-code">Copy</button>
+            <pre id="request-code" tabindex="0"></pre>
+          </div>
+          <p id="request-check" class="check-result" role="status"></p>
+        </div>
+      </form>
+    </section>
+
+    <section id="endpoints" class="wrap block block-full" aria-labelledby="endpoints-title">
+      <div class="block-intro">
+        <h2 id="endpoints-title">Endpoints</h2>
+        <p>All endpoints use <code>GET</code>. The <a href="https://github.com/AtaCanYmc/ForexFactoryScrapper/blob/main/docs/api.md">API guide</a> has parameters, record fields, and every error body.</p>
+      </div>
+      <div class="table-scroll" role="region" aria-labelledby="endpoints-title" tabindex="0">
+        <table class="reference">
+          <thead><tr><th scope="col">Path</th><th scope="col">Required</th><th scope="col">Optional</th><th scope="col">Returns</th></tr></thead>
+          <tbody>
+            <tr>
+              <th scope="row"><code>/</code></th>
+              <td><span class="none">None</span></td>
+              <td><span class="none">None</span></td>
+              <td>HTML landing page with quick navigation links.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>/api/hello</code></th>
+              <td><span class="none">None</span></td>
+              <td><span class="none">None</span></td>
+              <td>Basic sanity check endpoint.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>/api/health</code></th>
+              <td><span class="none">None</span></td>
+              <td><span class="none">None</span></td>
+              <td>Service health check. Add <code>?probe=true</code> for upstream latency (ms) and peak memory (MB).</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>/api/forex/daily</code></th>
+              <td><code>day</code>, <code>month</code>, <code>year</code></td>
+              <td><code>limit</code>, <code>offset</code></td>
+              <td>ForexFactory economic calendar events for a specific day.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>/api/cryptocraft/daily</code></th>
+              <td><code>day</code>, <code>month</code>, <code>year</code></td>
+              <td><code>limit</code>, <code>offset</code></td>
+              <td>CryptoCraft calendar events for a specific day.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>/api/energyexch/daily</code></th>
+              <td><code>day</code>, <code>month</code>, <code>year</code></td>
+              <td><code>limit</code>, <code>offset</code></td>
+              <td>EnergyExch calendar events for a specific day.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>/api/metalsmine/daily</code></th>
+              <td><code>day</code>, <code>month</code>, <code>year</code></td>
+              <td><code>limit</code>, <code>offset</code></td>
+              <td>MetalsMine calendar events for a specific day.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>/api/bundle</code></th>
+              <td><code>start_date</code>, <code>end_date</code></td>
+              <td><code>sources</code>, <code>limit</code>, <code>offset</code></td>
+              <td>Aggregated economic events across selected platforms for a date range.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>/api/forex/sitemaps</code></th>
+              <td><span class="none">None</span></td>
+              <td><code>start_date</code>, <code>end_date</code>, <code>max_pages</code>, <code>limit</code>, <code>offset</code></td>
+              <td>Paginated sitemap URLs retrieved from ForexFactory.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>/metrics</code></th>
+              <td><span class="none">None</span></td>
+              <td><span class="none">None</span></td>
+              <td>Prometheus metrics: request count, latency histogram, cache hits, misses and hit ratio, rate-limit rejections.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>/swagger</code></th>
+              <td><span class="none">None</span></td>
+              <td><span class="none">None</span></td>
+              <td>Swagger UI documentation console.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>/openapi.json</code></th>
+              <td><span class="none">None</span></td>
+              <td><span class="none">None</span></td>
+              <td>Raw OpenAPI 3.0 schema definition.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="config" class="wrap block block-full" aria-labelledby="config-title">
+      <div class="block-intro">
+        <h2 id="config-title">Configuration</h2>
+        <p>Every variable is optional. Set them in the environment or a <code>.env</code> file, or run <code>make init</code> to answer prompts. The <a href="https://github.com/AtaCanYmc/ForexFactoryScrapper/blob/main/docs/deployment.md">deployment guide</a> covers TLS, Kubernetes, and public instances.</p>
+      </div>
+      <div class="table-scroll" role="region" aria-labelledby="config-title" tabindex="0">
+        <table class="reference config">
+          <thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Effect</th></tr></thead>
+          <tbody>
+            <tr class="group"><th scope="rowgroup" colspan="3">Server</th></tr>
+            <tr><th scope="row"><code>HOST</code></th><td><code>127.0.0.1</code></td><td>Network interface to bind the Flask server (<code>0.0.0.0</code> in Docker).</td></tr>
+            <tr><th scope="row"><code>PORT</code></th><td><code>5000</code></td><td>Port number to accept incoming connections.</td></tr>
+            <tr><th scope="row"><code>DEBUG</code></th><td><code>False</code></td><td>Enable Flask debug reloader and error tracebacks.</td></tr>
+            <tr><th scope="row"><code>CORS_ORIGINS</code></th><td><code>*</code></td><td>Allowed CORS origin URLs.</td></tr>
+            <tr><th scope="row"><code>TRUST_PROXY_HOPS</code></th><td><code>0</code></td><td>Trusted reverse-proxy hops. Set <code>1</code> behind Caddy or an ingress so rate limiting sees the real client IP.</td></tr>
+            <tr><th scope="row"><code>DOTENV_PATH</code></th><td>None</td><td>Explicit file path to load environment variables from.</td></tr>
+          </tbody>
+          <tbody>
+            <tr class="group"><th scope="rowgroup" colspan="3">Access and limits</th></tr>
+            <tr><th scope="row"><code>API_KEYS</code></th><td>empty</td><td>Comma-separated keys. When set, <code>/api/*</code> requires <code>X-API-Key: &lt;key&gt;</code> or <code>Authorization: Bearer &lt;key&gt;</code>. <code>/api/health</code> and <code>/metrics</code> stay open.</td></tr>
+            <tr><th scope="row"><code>RATE_LIMIT_PER_MINUTE</code></th><td><code>0</code></td><td>Per-client request cap on <code>/api/*</code> (excluding <code>/api/health</code>). Exceeding it returns <code>429</code> with <code>Retry-After</code>. <code>0</code> disables.</td></tr>
+            <tr><th scope="row"><code>MAX_BUNDLE_DAYS</code></th><td><code>31</code></td><td>Maximum difference in days between <code>start_date</code> and <code>end_date</code> on <code>/api/bundle</code>.</td></tr>
+            <tr><th scope="row"><code>MAX_SITEMAP_PAGES</code></th><td><code>100</code></td><td>Upper bound for the sitemaps <code>max_pages</code> parameter.</td></tr>
+          </tbody>
+          <tbody>
+            <tr class="group"><th scope="rowgroup" colspan="3">Cache</th></tr>
+            <tr><th scope="row"><code>CACHE_TTL_SECONDS</code></th><td><code>0</code></td><td>TTL for cached upstream responses. <code>0</code> disables caching. The backend is selected by <code>CACHE_BACKEND</code>.</td></tr>
+            <tr><th scope="row"><code>CACHE_BACKEND</code></th><td><code>memory</code></td><td><code>memory</code> is per process. <code>redis</code> shares the cache across replicas and needs <code>REDIS_URL</code>. Redis failures fall back to live upstream fetches.</td></tr>
+            <tr><th scope="row"><code>CACHE_MAX_ENTRIES</code></th><td><code>256</code></td><td>Maximum entries in the memory cache. Ignored by the Redis backend.</td></tr>
+            <tr><th scope="row"><code>REDIS_URL</code></th><td><code>redis://localhost:6379/0</code></td><td>Redis connection URL, used when <code>CACHE_BACKEND=redis</code>.</td></tr>
+          </tbody>
+          <tbody>
+            <tr class="group"><th scope="rowgroup" colspan="3">Logs</th></tr>
+            <tr><th scope="row"><code>LOG_FORMAT</code></th><td><code>text</code></td><td><code>json</code> emits one JSON object per line, including a per-request access log.</td></tr>
+            <tr><th scope="row"><code>LOG_LEVEL</code></th><td><code>INFO</code></td><td>Python logging level.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="architecture" class="wrap block" aria-labelledby="architecture-title">
+      <div class="block-intro">
+        <h2 id="architecture-title">Architecture</h2>
+        <p>This service is the HTTP layer. Fetching and HTML parsing live in <a href="https://github.com/AtaCanYmc/forex-pytory">forex-pytory</a>, so a change in a portal's markup is fixed there and picked up here with a version bump.</p>
+      </div>
+      <figure>
+        <a href="assets/architecture.svg"><img src="assets/architecture.svg" width="960" height="600" loading="lazy" alt="Clients call the Flask API, which validates requests and passes them to forex-pytory. That package reads the four calendar portals. Open the full-size diagram."></a>
+      </figure>
+    </section>
+
+    <section id="faq" class="wrap block" aria-labelledby="faq-title">
+      <div class="block-intro">
+        <h2 id="faq-title">Questions</h2>
+      </div>
+      <div class="questions">
+          <details>
+            <summary>Does the service store calendar data?</summary>
+            <p>No. There is no database. Each request fetches live data unless CACHE_TTL_SECONDS is above 0.</p>
+          </details>
+          <details>
+            <summary>Why does the same event appear more than once in a bundle?</summary>
+            <p>Portals share events. The US CPI release is listed by all four, with the same ID. Remove duplicates by ID if you combine sources. Impact can differ between them.</p>
+          </details>
+          <details>
+            <summary>Which timezone is Time in?</summary>
+            <p>The field has no timezone. It is the time the portal displays to your server. Compare a known release against its official time before you schedule anything from it.</p>
+          </details>
+          <details>
+            <summary>What happens when a portal refuses the request?</summary>
+            <p>A daily endpoint returns 500 with an error message. A bundle still returns 200 and shows a count of 0 for that source in source_breakdown.</p>
+          </details>
+          <details>
+            <summary>Is this affiliated with ForexFactory?</summary>
+            <p>No. This is an independent project. Review the terms of each portal before you run it, and keep request volume low.</p>
+          </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p>ForexFactoryScrapper is MIT licensed. Copyright 2026 Ata Can Yaymacı.</p>
+      <nav aria-label="Project">
+        <a href="https://github.com/AtaCanYmc/ForexFactoryScrapper">Source</a>
+        <a href="https://github.com/AtaCanYmc/ForexFactoryScrapper/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/AtaCanYmc/ForexFactoryScrapper/blob/main/ROADMAP.md">Roadmap</a>
+        <a href="https://github.com/AtaCanYmc/ForexFactoryScrapper/blob/main/CONTRIBUTING.md">Contributing</a>
+        <a href="https://github.com/AtaCanYmc/ForexFactoryScrapper/blob/main/SECURITY.md">Security</a>
+        <a href="llms.txt">llms.txt</a>
+      </nav>
+    </div>
+  </footer>
+  <script type="module" src="index.js"></script>
+</body>
+</html>
