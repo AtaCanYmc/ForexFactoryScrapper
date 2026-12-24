@@ -1,271 +1,303 @@
-// Conditional Popover API polyfill (modern-web-guidance: navbar)
-if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
-  import("https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js");
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+document.documentElement.classList.add("js");
+
+// Navigation menu on small screens
+const menu = $("#menu");
+const menuButton = $("#menu-button");
+function setMenu(open) {
+  menu.classList.toggle("is-open", open);
+  menuButton.setAttribute("aria-expanded", String(open));
 }
-
-// 1. Single-tree responsive navbar measurement (modern-web-guidance: navbar)
-const header = document.getElementById("site-header");
-const headerInner = document.getElementById("header-inner");
-const siteMenu = document.getElementById("site-menu");
-let lastHeaderWidth = 0;
-
-function syncNavLayout() {
-  const wasWide = header.classList.contains("is-wide");
-  const currentWidth = header.clientWidth;
-
-  if (!wasWide && currentWidth <= lastHeaderWidth) {
-    return;
-  }
-  lastHeaderWidth = currentWidth;
-
-  const wasOpen = !wasWide && siteMenu.matches(":popover-open, .\\:popover-open");
-  header.classList.add("is-measuring", "is-wide");
-  siteMenu.removeAttribute("popover");
-
-  const fits = headerInner.scrollWidth <= headerInner.clientWidth;
-
-  if (!fits) {
-    header.classList.remove("is-wide");
-    siteMenu.setAttribute("popover", "auto");
-    if (wasOpen && typeof siteMenu.showPopover === "function") {
-      siteMenu.showPopover();
-    }
-  }
-
-  requestAnimationFrame(() => header.classList.remove("is-measuring"));
-}
-
-const navObserver = new ResizeObserver(syncNavLayout);
-navObserver.observe(header);
-navObserver.observe(siteMenu);
-syncNavLayout();
-
-// Close popover menu when clicking an in-page link on narrow screens
-siteMenu.addEventListener("click", (event) => {
-  if (event.target.closest("a") && !header.classList.contains("is-wide")) {
-    if (typeof siteMenu.hidePopover === "function") {
-      siteMenu.hidePopover();
-    }
+menuButton.addEventListener("click", () => setMenu(!menu.classList.contains("is-open")));
+menu.addEventListener("click", (event) => event.target.closest("a") && setMenu(false));
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && menu.classList.contains("is-open")) {
+    setMenu(false);
+    menuButton.focus();
   }
 });
 
-// 2. Clipboard + accessible status toast
-const toastRegion = document.getElementById("toast-region");
-function showToast(message) {
-  const toast = document.createElement("div");
-  toast.className = "toast";
-  toast.textContent = message;
-  toastRegion.appendChild(toast);
-  setTimeout(() => toast.remove(), 2200);
-}
-
-async function copyText(text, message = "Copied to clipboard") {
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast(message);
-  } catch {
-    showToast("Clipboard unavailable");
-  }
-}
-
-document.querySelectorAll("[data-copy]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    copyText(btn.dataset.copy, btn.dataset.copyMsg || "Copied");
+// Copy buttons
+const status = $("#status");
+let statusTimer;
+$$("[data-copy-from]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText($(`#${button.dataset.copyFrom}`).textContent);
+      status.textContent = "Copied";
+    } catch {
+      status.textContent = "Copy failed. Select the text and copy it manually.";
+    }
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { status.textContent = ""; }, 2500);
   });
 });
 
-// 3. Quick Start Tabs
-const tabDocker = document.getElementById("tab-docker");
-const tabLocal = document.getElementById("tab-local");
-const panelDocker = document.getElementById("panel-docker");
-const panelLocal = document.getElementById("panel-local");
-let activeInstallTab = "docker";
-
-function setInstallTab(tab) {
-  activeInstallTab = tab;
-  const isDocker = tab === "docker";
-  tabDocker.setAttribute("aria-selected", String(isDocker));
-  tabLocal.setAttribute("aria-selected", String(!isDocker));
-  panelDocker.classList.toggle("hidden", !isDocker);
-  panelLocal.classList.toggle("hidden", isDocker);
+// Tabs, with arrow keys
+function setupTabs(list, onSelect) {
+  const tabs = $$('[role="tab"]', list);
+  const select = (tab) => {
+    tabs.forEach((item) => {
+      item.setAttribute("aria-selected", String(item === tab));
+      item.tabIndex = item === tab ? 0 : -1;
+    });
+    onSelect(tab);
+  };
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => select(tab));
+    tab.addEventListener("keydown", (event) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      const next = tabs[(index + step + tabs.length) % tabs.length];
+      next.focus();
+      select(next);
+    });
+  });
 }
-
-tabDocker.addEventListener("click", () => setInstallTab("docker"));
-tabLocal.addEventListener("click", () => setInstallTab("local"));
-
-document.getElementById("copy-install-btn").addEventListener("click", () => {
-  const cmd = activeInstallTab === "docker"
-    ? "docker build -t forexfactory-scrapper .\ndocker run -d -p 5000:5000 --name forexfactory-scrapper forexfactory-scrapper\ncurl -f http://localhost:5000/api/health"
-    : "python -m venv .venv\nsource .venv/bin/activate\npip install -r requirements.txt\npython main.py";
-  copyText(cmd, `${activeInstallTab.toUpperCase()} setup copied`);
-});
-
-// 4. Interactive API Sandbox Simulator
-const simEndpoint = document.getElementById("sim-endpoint");
-const simParamsBundle = document.getElementById("sim-params-bundle");
-const simParamsDaily = document.getElementById("sim-params-daily");
-const simParamsSitemaps = document.getElementById("sim-params-sitemaps");
-const simParamsPagination = document.getElementById("sim-params-pagination");
-const simStatusBadge = document.getElementById("sim-status-badge");
-const simCurlOutput = document.getElementById("sim-curl-output");
-const simJsonOutput = document.getElementById("sim-json-output");
-
-let latestCurl = "";
-let latestJson = "";
-
-function highlightJson(obj) {
-  const str = JSON.stringify(obj, null, 2);
-  latestJson = str;
-  return str.replace(
-    /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
-    (match) => {
-      let cls = "json-number";
-      if (/^"/.test(match)) {
-        cls = /:$/.test(match) ? "json-key" : "json-string";
-      } else if (/true|false/.test(match)) {
-        cls = "json-boolean";
-      }
-      return `<span class="${cls}">${match}</span>`;
-    }
-  );
-}
-
-function runSimulation() {
-  const ep = simEndpoint.value;
-  const limit = Number.parseInt(document.getElementById("sim-limit").value || "25", 10);
-  const offset = Number.parseInt(document.getElementById("sim-offset").value || "0", 10);
-
-  let url = "http://localhost:5000";
-  let payload = {};
-  let isError = false;
-
-  if (ep !== "health" && (Number.isNaN(limit) || Number.isNaN(offset) || limit < 0 || offset < 0)) {
-    isError = true;
-    payload = { error: "Pagination parameters 'limit' and 'offset' must be non-negative integers." };
-  }
-
-  if (ep === "health") {
-    url += "/api/health";
-    // Mirrors src/routes/helper_routes.py: probe metrics are opt-in.
-    payload = { status: "ok" };
-  } else if (ep === "bundle") {
-    const startDate = document.getElementById("sim-start-date").value || "2026-05-20";
-    const endDate = document.getElementById("sim-end-date").value || "2026-05-21";
-    const checked = Array.from(document.querySelectorAll(".sim-source-cb:checked")).map((cb) => cb.value);
-    const activeSources = checked.length > 0 ? checked : ["forex"];
-
-    url += `/api/bundle?sources=${activeSources.join(",")}&start_date=${startDate}&end_date=${endDate}&limit=${limit}&offset=${offset}`;
-
-    if (!isError) {
-      const breakdown = {};
-      const events = [];
-      activeSources.forEach((src, idx) => {
-        breakdown[src] = src === "forex" ? 18 : 10;
-        events.push({
-          _source: src,
-          _date: startDate,
-          id: String(138542 + idx),
-          currency: src === "crypto" ? "BTC" : src === "energy" ? "OIL" : src === "metal" ? "XAU" : "USD",
-          impact: "High",
-          event: src === "crypto" ? "Spot ETF Net Inflow" : src === "energy" ? "EIA Crude Stocks" : src === "metal" ? "LBMA Vault Report" : "CPI m/m"
-        });
-      });
-      payload = {
-        total: Object.values(breakdown).reduce((a, b) => a + b, 0),
-        offset,
-        limit,
-        start_date: startDate,
-        end_date: endDate,
-        sources: activeSources,
-        source_breakdown: breakdown,
-        results: events.slice(0, Math.max(0, Math.min(limit, events.length)))
-      };
-    }
-  } else if (["forex", "crypto", "energy", "metals"].includes(ep)) {
-    const routeMap = {
-      forex: "/api/forex/daily",
-      crypto: "/api/cryptocraft/daily",
-      energy: "/api/energyexch/daily",
-      metals: "/api/metalsmine/daily"
-    };
-    const day = document.getElementById("sim-day").value || "20";
-    const month = document.getElementById("sim-month").value || "5";
-    const year = document.getElementById("sim-year").value || "2026";
-    const paddedDate = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-
-    url += `${routeMap[ep]}?day=${day}&month=${month}&year=${year}&limit=${limit}&offset=${offset}`;
-
-    if (!isError) {
-      payload = {
-        total: 14,
-        offset,
-        limit,
-        results: [
-          {
-            id: "138542",
-            date: paddedDate,
-            time: "8:30am",
-            currency: ep === "crypto" ? "ETH" : ep === "energy" ? "WTI" : ep === "metals" ? "XAU" : "USD",
-            impact: "High",
-            event: ep === "forex" ? "CPI m/m" : "Inventory & Flow Release",
-            actual: "0.3%",
-            forecast: "0.2%",
-            previous: "0.4%"
-          }
-        ]
-      };
-    }
-  } else if (ep === "sitemaps") {
-    const maxPages = document.getElementById("sim-max-pages").value || "10";
-    url += `/api/forex/sitemaps?max_pages=${maxPages}&limit=${limit}&offset=${offset}`;
-    if (!isError) {
-      payload = {
-        total: 42,
-        offset,
-        limit,
-        max_pages: Number.parseInt(maxPages, 10),
-        results: [
-          { loc: "https://www.forexfactory.com/calendar?day=may20.2026", lastmod: "2026-05-20T14:00:00Z" },
-          { loc: "https://www.forexfactory.com/calendar?day=may21.2026", lastmod: "2026-05-21T09:15:00Z" }
-        ]
-      };
-    }
-  }
-
-  simStatusBadge.textContent = isError ? "400 BAD REQUEST" : "200 OK";
-  simStatusBadge.classList.toggle("status-badge--error", isError);
-
-  latestCurl = `curl "${url}"`;
-  simCurlOutput.textContent = latestCurl;
-  simJsonOutput.innerHTML = highlightJson(payload);
-}
-
-function updateSimulatorUI() {
-  const ep = simEndpoint.value;
-  simParamsBundle.classList.toggle("hidden", ep !== "bundle");
-  simParamsDaily.classList.toggle("hidden", !["forex", "crypto", "energy", "metals"].includes(ep));
-  simParamsSitemaps.classList.toggle("hidden", ep !== "sitemaps");
-  simParamsPagination.classList.toggle("hidden", ep === "health");
-  runSimulation();
-}
-
-simEndpoint.addEventListener("change", updateSimulatorUI);
-document.querySelectorAll("#playground input").forEach((input) => {
-  input.addEventListener("input", runSimulation);
-  input.addEventListener("change", runSimulation);
-});
-
-document.getElementById("copy-curl-btn").addEventListener("click", () => copyText(latestCurl, "cURL copied"));
-document.getElementById("copy-json-btn").addEventListener("click", () => copyText(latestJson, "JSON copied"));
-
-updateSimulatorUI();
-
-// 5. Endpoint Table Filter
-const endpointSearch = document.getElementById("endpoint-search");
-const endpointRows = document.querySelectorAll(".endpoint-row");
-endpointSearch.addEventListener("input", () => {
-  const q = endpointSearch.value.trim().toLowerCase();
-  endpointRows.forEach((row) => {
-    row.classList.toggle("hidden", q !== "" && !row.textContent.toLowerCase().includes(q));
+setupTabs($("#quickstart .tabs"), (tab) => {
+  $$('#quickstart [role="tabpanel"]').forEach((panel) => {
+    panel.hidden = panel.id !== tab.getAttribute("aria-controls");
   });
 });
+
+// Day sheet. Records returned by the API for 10 December 2026.
+// Row: [index in results, Time, Impact, Currency, Event, Actual, Forecast, Previous, ID]
+const samples = {
+  forex: {
+    path: "/api/forex/daily",
+    total: 17,
+    rows: [
+      [2, "02:50", "low", "JPY", "PPI y/y", "7.7%", "7.1%", "7.4%", "149945"],
+      [4, "10:00", "low", "EUR", "German Final CPI m/m", "-0.5%", "-0.5%", "-0.5%", "151218"],
+      [6, "11:30", "high", "CHF", "SNB Policy Rate", "0.00%", "0.00%", "0.00%", "147414"],
+      [12, "16:30", "high", "USD", "CPI y/y", "3.7%", "3.7%", "3.7%", "148355"],
+      [13, "16:30", "low", "USD", "Unemployment Claims", "193K", "192K", "181K", "147027"],
+      [14, "18:30", "low", "USD", "Natural Gas Storage", "-23B", "-27B", "-24B", "148782"],
+    ],
+    start: 3,
+  },
+  crypto: {
+    path: "/api/cryptocraft/daily",
+    total: 8,
+    rows: [
+      [1, "11:30", "low", "n/a", "SZ SNB Policy Rate", "0.00%", "0.00%", "0.00%", "147414"],
+      [3, "16:30", "high", "n/a", "US Core CPI m/m", "0.2%", "0.2%", "0.3%", "148370"],
+      [5, "16:30", "high", "n/a", "US CPI m/m", "-0.1%", "-0.1%", "0.4%", "148341"],
+      [6, "16:30", "high", "n/a", "US CPI y/y", "3.7%", "3.7%", "3.7%", "148355"],
+      [7, "16:30", "low", "n/a", "US Unemployment Claims", "193K", "192K", "181K", "147027"],
+    ],
+    start: 1,
+  },
+  energy: {
+    path: "/api/energyexch/daily",
+    total: 10,
+    rows: [
+      [1, "11:30", "low", "n/a", "SZ SNB Policy Rate", "0.00%", "0.00%", "0.00%", "147414"],
+      [4, "16:30", "high", "n/a", "US Core CPI m/m", "0.2%", "0.2%", "0.3%", "148370"],
+      [7, "16:30", "high", "n/a", "US CPI y/y", "3.7%", "3.7%", "3.7%", "148355"],
+      [8, "16:30", "low", "n/a", "US Unemployment Claims", "193K", "192K", "181K", "147027"],
+      [9, "18:30", "high", "n/a", "US Natural Gas Storage", "-23B", "-27B", "-24B", "148782"],
+    ],
+    start: 4,
+  },
+  metals: {
+    path: "/api/metalsmine/daily",
+    total: 14,
+    rows: [
+      [3, "12:00", "medium", "n/a", "SZ SNB Press Conference", "n/a", "n/a", "n/a", "147415"],
+      [4, "12:00", "medium", "n/a", "UK LME Copper Inventories", "-5450", "n/a", "-2400", "151993"],
+      [6, "14:00", "low", "n/a", "SA Manufacturing Production m/m", "0.8%", "0.8%", "0.2%", "150351"],
+      [7, "16:00", "low", "n/a", "RU International Reserves", "689B", "n/a", "678B", "149456"],
+      [11, "16:30", "high", "n/a", "US CPI y/y", "3.7%", "3.7%", "3.7%", "148355"],
+    ],
+    start: 1,
+  },
+};
+
+const tbody = $("#calendar-rows");
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function showRecord(row, tr) {
+  const [index, time, impact, currency, event, actual, forecast, previous, id] = row;
+  const record = {
+    Actual: actual, Currency: currency, Event: event, Forecast: forecast,
+    ID: id, Impact: impact, Previous: previous, Time: `10/12/2026 ${time}`,
+  };
+  $$("tr", tbody).forEach((item) => {
+    item.classList.toggle("is-selected", item === tr);
+    $("button", item).setAttribute("aria-pressed", String(item === tr));
+  });
+  $("#record-path").textContent = `results[${index}]`;
+  const output = $("#record-json");
+  output.replaceChildren("{\n");
+  Object.entries(record).forEach(([key, value], i, all) => {
+    output.append(
+      "  ", element("span", "key", JSON.stringify(key)), ": ",
+      element("span", "string", JSON.stringify(value)), i < all.length - 1 ? ",\n" : "\n",
+    );
+  });
+  output.append("}");
+}
+
+function showSource(name) {
+  const { path, total, rows, start } = samples[name];
+  $$("[data-source]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.source === name));
+  });
+  $("#calendar-caption").textContent = `${rows.length} of the ${total} events returned. Choose one to see its record.`;
+  $("#record-request").textContent = `GET ${path}?day=10&month=12&year=2026`;
+  tbody.replaceChildren(...rows.map((row) => {
+    const [, time, impact, currency, event, ...values] = row;
+    const tr = element("tr");
+    const impactCell = element("td");
+    impactCell.append(element("span", `impact impact-${impact}`, impact));
+    const eventCell = element("td");
+    const button = element("button", "", currency === "n/a" ? event : `${currency} ${event}`);
+    button.type = "button";
+    button.addEventListener("click", () => showRecord(row, tr));
+    eventCell.append(button);
+    tr.append(element("td", "", time), impactCell, eventCell);
+    values.slice(0, 3).forEach((value, i) => {
+      const cell = element("td", value === "n/a" ? "empty" : "", value);
+      cell.dataset.label = ["Actual", "Forecast", "Previous"][i];
+      tr.append(cell);
+    });
+    return tr;
+  }));
+  showRecord(rows[start], tbody.children[start]);
+}
+
+$$("[data-source]").forEach((button) => {
+  button.addEventListener("click", () => showSource(button.dataset.source));
+});
+showSource("forex");
+
+// Request builder. Rules and messages mirror src/routes/common_helpers.py,
+// src/routes/bundle_routes.py, and src/routes/sitemap_routes.py with default limits.
+const BASE_URL = "http://localhost:5000";
+const MAX_BUNDLE_DAYS = 31;
+const MAX_SITEMAP_PAGES = 100;
+const builder = $("#builder");
+let language = "curl";
+
+function pagingError(name, value, max) {
+  if (value === "") return null;
+  if (!/^[+-]?\d+$/.test(value)) return `Parameter '${name}' must be an integer`;
+  if (Number(value) < 0) return `Parameter '${name}' must be >= 0`;
+  if (Number(value) > max) return `Parameter '${name}' exceeds maximum allowed ${name} of ${max}`;
+  return null;
+}
+
+function buildRequest() {
+  const data = new FormData(builder);
+  const path = data.get("endpoint");
+  const kind = path.endsWith("/daily") ? "daily" : path.endsWith("/bundle") ? "bundle" : "sitemaps";
+  const params = [];
+  const add = (name, value) => value !== "" && params.push([name, String(value)]);
+  let error = null;
+
+  if (kind === "daily") {
+    const [year, month, day] = data.get("date").split("-").map(Number);
+    if (!day) {
+      error = { error: "Missing one or more required parameters: day, month, year" };
+    } else {
+      add("day", day);
+      add("month", month);
+      add("year", year);
+      if (year < 1900 || year > 2100) error = { error: "Parameters out of reasonable range" };
+    }
+  } else {
+    const start = data.get("start_date");
+    const end = data.get("end_date");
+    const days = (Date.parse(end) - Date.parse(start)) / 86400000;
+    const bundle = kind === "bundle";
+    if (bundle) add("sources", data.getAll("sources").join(","));
+    add("start_date", start);
+    add("end_date", end);
+    if (bundle && (!start || !end)) {
+      error = {
+        error: "Missing required parameters",
+        message: "Both 'start_date' and 'end_date' are required in YYYY-MM-DD format.",
+      };
+    } else {
+      const message = days < 0
+        ? "Parameter 'start_date' must be <= 'end_date'"
+        : bundle && days > MAX_BUNDLE_DAYS
+          ? `Date range exceeds maximum allowed span of ${MAX_BUNDLE_DAYS} days`
+          : null;
+      if (message) error = bundle ? { error: "Invalid date parameters", message } : { error: message };
+    }
+  }
+
+  const paging = pagingError("limit", data.get("limit"), 500) || pagingError("offset", data.get("offset"), 100000);
+  if (paging && !error) {
+    error = kind === "bundle" ? { error: "Invalid paging parameters", message: paging } : { error: paging };
+  }
+  if (kind === "sitemaps") {
+    const pages = data.get("max_pages");
+    add("max_pages", pages);
+    if (!error && pages !== "" && !(Number.isInteger(Number(pages)) && pages >= 1 && pages <= MAX_SITEMAP_PAGES)) {
+      error = { error: `Parameter 'max_pages' must be a positive integer between 1 and ${MAX_SITEMAP_PAGES}` };
+    }
+  }
+  add("limit", data.get("limit"));
+  add("offset", data.get("offset"));
+  return { path, kind, params, error, auth: data.has("auth") };
+}
+
+function requestCode({ path, params, auth }) {
+  if (language === "python") {
+    return [
+      "import os", "import requests", "",
+      "response = requests.get(", `    "${BASE_URL}${path}",`, "    params={",
+      ...params.map(([name, value]) => `        "${name}": "${value}",`), "    },",
+      ...(auth ? ['    headers={"X-API-Key": os.environ["FFS_API_KEY"]},'] : []),
+      "    timeout=60,", ")", "response.raise_for_status()", 'events = response.json()["results"]',
+    ].filter((line) => auth || line !== "import os").join("\n");
+  }
+  if (language === "javascript") {
+    return [
+      "const params = new URLSearchParams({",
+      ...params.map(([name, value]) => `  ${name}: "${value}",`), "});",
+      auth
+        ? `const response = await fetch(\`${BASE_URL}${path}?\${params}\`, {\n  headers: { "X-API-Key": process.env.FFS_API_KEY },\n});`
+        : `const response = await fetch(\`${BASE_URL}${path}?\${params}\`);`,
+      "if (!response.ok) throw new Error(`HTTP ${response.status}`);",
+      "const { results } = await response.json();",
+    ].join("\n");
+  }
+  const query = params.map(([name, value]) => `${name}=${value}`).join("&");
+  return `curl ${auth ? '-H "X-API-Key: $FFS_API_KEY" \\\n  ' : ""}"${BASE_URL}${path}${query ? `?${query}` : ""}"`;
+}
+
+function updateBuilder() {
+  const request = buildRequest();
+  $$("[data-for]", builder).forEach((field) => {
+    const target = field.dataset.for;
+    field.hidden = target !== request.kind && !(target === "range" && request.kind !== "daily");
+  });
+  $("#request-code").textContent = requestCode(request);
+  const result = $("#request-check");
+  result.classList.toggle("is-error", Boolean(request.error));
+  result.textContent = request.error
+    ? `The API would return 400: ${JSON.stringify(request.error)}`
+    : "Parameters are valid.";
+}
+
+setupTabs($("#playground .tabs"), (tab) => {
+  language = tab.dataset.lang;
+  $("#request-panel").setAttribute("aria-labelledby", tab.id);
+  updateBuilder();
+});
+builder.addEventListener("input", updateBuilder);
+builder.addEventListener("submit", (event) => event.preventDefault());
+updateBuilder();
