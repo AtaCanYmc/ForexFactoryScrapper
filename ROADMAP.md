@@ -26,7 +26,7 @@ The current stable release is on the [releases page](https://github.com/AtaCanYm
 - [x] Prometheus `/metrics` with request counters, latency histogram, cache hit ratio, and rate-limit rejections.
 - [x] JSON access logs and trusted proxy hop support.
 - [x] Non-root Docker image, Docker Compose with Caddy TLS, and a Helm chart.
-- [x] CI on Python 3.10, 3.11, and 3.12 with lint, bandit, pytest, Helm lint and render, and offline Bruno requests.
+- [x] CI on Python 3.10, 3.11, and 3.12 with lint, bandit, pytest, Helm lint and render, Docker image build, and offline Bruno requests.
 - [x] Documentation and governance gate for required files, README wording, and internal links.
 
 ## Planned

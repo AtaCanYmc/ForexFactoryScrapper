@@ -122,3 +122,24 @@ jobs:
             "Error - Invalid Date.bru" "Error - Missing Params.bru" \
             "Error - Limit Too Large.bru" "Error - Unknown Bundle Source.bru" \
             --env local
+
+  docker:
+    name: Docker Image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build image
+        run: docker build -t forexfactory-scrapper .
+
+      - name: Check container health
+        run: |
+          docker run -d -p 5000:5000 --name forexfactory-scrapper forexfactory-scrapper
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:5000/api/health && exit 0
+            sleep 1
+          done
+          docker logs forexfactory-scrapper
+          echo "Container did not become healthy" >&2
+          exit 1

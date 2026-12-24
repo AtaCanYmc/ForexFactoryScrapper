@@ -91,7 +91,7 @@ Add endpoint and pagination unit tests for cryptocraft daily events.
 
 | Workflow | Checks |
 | :--- | :--- |
-| `ci.yml` | black, flake8, bandit, and pytest on Python 3.10 to 3.12. `helm lint` and `helm template` for the chart. Offline Bruno requests against a running API. |
+| `ci.yml` | black, flake8, bandit, and pytest on Python 3.10 to 3.12. `helm lint` and `helm template` for the chart. Offline Bruno requests against a running API. Docker image build and container health check. |
 | `well-document-gate.yml` | Required governance files, README slop and em-dash lint, internal link check. |
 | `docs.yml` | Verifies and deploys `pages/` to GitHub Pages. |
 | `release-please.yml` | Release PR, version bumps, tags. |
