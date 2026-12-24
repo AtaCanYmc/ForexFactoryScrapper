@@ -113,10 +113,13 @@ pre-commit run --all-files
 
 ## Documentation Sync
 
-`README.md` is the user-facing reference. `pages/` is the published site, and `pages/llms.txt` is the machine-readable summary. When an endpoint, environment variable, limit, or response shape changes, update all of these together:
+`README.md` is the entry point. `docs/api.md` and `docs/deployment.md` hold the detail. `pages/` is the published site, and `pages/llms.txt` is the machine-readable summary. When an endpoint, environment variable, limit, or response shape changes, update all of these together:
 
 - `src/openapi_spec.py`
 - `README.md` endpoint and configuration tables
+- `docs/api.md` for parameters, fields, and errors
+- `docs/deployment.md` for operational settings
+- `pages/index.html` endpoint and configuration tables, and the request builder in `pages/index.js`
 - `.env.example`
 - `pages/llms.txt`
 - The matching request in `bruno/`
@@ -134,7 +137,7 @@ Do not open public GitHub issues for security vulnerabilities. Refer to [SECURIT
 - [ ] New or changed behavior has a pytest case.
 - [ ] `make check` passes.
 - [ ] `pre-commit run --all-files` passes.
-- [ ] Endpoint changes update `src/openapi_spec.py`, `README.md`, `pages/llms.txt`, and `bruno/`.
+- [ ] Endpoint changes update `src/openapi_spec.py`, `README.md`, `docs/api.md`, `pages/`, and `bruno/`.
 - [ ] Configuration changes update `.env.example` and the README table.
 - [ ] No secrets, tokens, personal data, or local absolute paths are committed.
 - [ ] Commit messages follow Conventional Commits.

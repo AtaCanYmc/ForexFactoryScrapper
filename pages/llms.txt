@@ -2,10 +2,12 @@
 
 > A stateless Flask REST API that aggregates and serves economic calendar events from ForexFactory, CryptoCraft, EnergyExch, and MetalsMine through the upstream `forex-pytory` package.
 
-- Site: https://atacanymc.github.io/ForexFactoryScrapper/
+- Site: https://atacanymc.com.tr/ForexFactoryScrapper/
 - Explainer video: https://youtu.be/_nROisUlAeQ
 - Repository: https://github.com/AtaCanYmc/ForexFactoryScrapper
 - Upstream parser: https://github.com/AtaCanYmc/forex-pytory
+- API guide: https://github.com/AtaCanYmc/ForexFactoryScrapper/blob/main/docs/api.md
+- Deployment guide: https://github.com/AtaCanYmc/ForexFactoryScrapper/blob/main/docs/deployment.md
 - License: MIT
 
 ## Quick start
@@ -13,6 +15,8 @@
 ### Docker
 
 ```bash
+git clone https://github.com/AtaCanYmc/ForexFactoryScrapper.git
+cd ForexFactoryScrapper
 docker build -t forexfactory-scrapper .
 docker run -d -p 5000:5000 --name forexfactory-scrapper forexfactory-scrapper
 curl -f http://localhost:5000/api/health
@@ -45,6 +49,22 @@ Defaults work without a `.env` file. Copy `.env.example` to `.env` for non-defau
 - `GET /openapi.json`: OpenAPI 3.0.0 document defined in `src/openapi_spec.py`.
 
 `limit` accepts 0 to 500. `offset` accepts 0 to 100000. `/api/bundle` ranges are capped by `MAX_BUNDLE_DAYS`. `/api/forex/sitemaps` caps `max_pages` at `MAX_SITEMAP_PAGES`.
+
+## Response format
+
+Daily endpoints return `{"total", "offset", "limit", "results"}`. Each record has these string fields: `ID`, `Time`, `Currency`, `Event`, `Impact`, `Actual`, `Forecast`, `Previous`. Keys are capitalized.
+
+```json
+{"Actual": "3.7%", "Currency": "USD", "Event": "CPI y/y", "Forecast": "3.7%", "ID": "148355", "Impact": "high", "Previous": "3.7%", "Time": "10/12/2026 16:30"}
+```
+
+- `Time` is `DD/MM/YYYY HH:MM` without a timezone. All-day events use `00:00`.
+- `Impact` is `low`, `medium`, `high`, or `n/a`. Empty cells are `n/a`.
+- `Currency` is only reliable for ForexFactory. Other sources prefix the country in `Event`, for example `US CPI y/y`.
+- `/api/bundle` adds `_source` and `_date` to each record, and returns `start_date`, `end_date`, `sources`, and `source_breakdown`.
+- `/api/bundle` returns `200` when a source fails. That source has a count of `0` in `source_breakdown`.
+- `/api/forex/sitemaps` records have `url` and `lastmod`, an HTTP date or `null`.
+- Daily endpoints return `500` with `{"error": "Failed to fetch data"}` when the portal cannot be read.
 
 ## Authentication and errors
 
@@ -80,4 +100,4 @@ Defaults work without a `.env` file. Copy `.env.example` to `.env` for non-defau
 - HTML parsing and DOM handling stay in `forex-pytory`. Route code handles validation, pagination, CORS, OpenAPI, auth, limits, and metrics.
 - Cache failures fall back to live upstream fetches.
 - Deploy with `docker-compose.yml` (Caddy TLS) or the Helm chart in `deploy/helm/forexfactory-scrapper`.
-- The GitHub Pages site in `pages/` is documentation and a request sandbox, not the API server.
+- The GitHub Pages site in `pages/` is documentation and a request builder, not the API server.

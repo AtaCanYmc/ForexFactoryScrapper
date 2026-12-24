@@ -94,6 +94,8 @@ When an endpoint, env var, limit, or response shape changes, update all of these
 
 - `src/openapi_spec.py` (OpenAPI 3.0.0; `/openapi.json`, `/swagger`)
 - `README.md` endpoint + configuration tables
+- `docs/api.md` (parameters, record fields, errors) and `docs/deployment.md` (operations)
+- `pages/index.html` tables and the request builder in `pages/index.js`
 - `.env.example`
 - `pages/llms.txt` (GitHub Pages site `pages/`, published by `docs.yml`; site files checked by `docs.yml`)
 - matching request in `bruno/`
@@ -110,7 +112,7 @@ contract job on py3.12 starting `python main.py`. `well-document-gate.yml`: requ
 relative Markdown links must resolve (scans every `*.md`, including this file). `docs.yml` deploys
 `pages/`. `release-please.yml` on `main`.
 
-Docker: `make docker-build` (python:3.10-slim, non-root, `HOST=0.0.0.0`, port 5000);
+Docker: `make docker-build` (python:3.12-slim, non-root, `HOST=0.0.0.0`, port 5000);
 `docker-compose.yml` app + Caddy TLS; `deploy/helm/...` chart; `deploy/Caddyfile`.
 `scripts/curl_examples.sh`, `scripts/free_port.sh`. `notebook/`, `docs/assets/`, `brag-output/`
 are not part of the service.

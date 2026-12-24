@@ -2,9 +2,9 @@
 
 This file tracks capability scope, not release tags. Release Please assigns version numbers from Conventional Commits and keeps `version.txt`, the Helm chart, and `src/openapi_spec.py` in sync.
 
-Current stable release: `2.1.0`.
+The current stable release is on the [releases page](https://github.com/AtaCanYmc/ForexFactoryScrapper/releases).
 
-## Shipped in 2.1.0
+## Shipped
 
 ### Data and API
 
