@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.3.0](https://github.com/AtaCanYmc/ForexFactoryScrapper/compare/v2.2.0...v2.3.0) (2026-12-24)
+
+
+### Features
+
+* add explainer video link to documentation and index ([3dbc391](https://github.com/AtaCanYmc/ForexFactoryScrapper/commit/3dbc3919e628bdac0b56938465e4951efae90043))
+
+
+### Bug Fixes
+
+* **docker:** use python 3.12 base image ([9cf8164](https://github.com/AtaCanYmc/ForexFactoryScrapper/commit/9cf81647aa9e01f2a998a7c7da8f17e2a85fe3b0))
+
 ## [2.2.0](https://github.com/AtaCanYmc/ForexFactoryScrapper/compare/v2.1.0...v2.2.0) (2026-11-27)
 
 
